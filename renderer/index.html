@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self';" />
+  <title>Glasscord</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style id="custom-css"></style>
+</head>
+<body>
+  <div id="wallpaper" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+    <div class="grain"></div>
+  </div>
+
+  <div class="titlebar">
+    <div class="tb-title" id="tb-title">Glasscord</div>
+    <div class="tb-controls" id="tb-controls">
+      <button data-win="min" aria-label="Minimizar">&#x2013;</button>
+      <button data-win="max" aria-label="Maximizar">&#x25A1;</button>
+      <button data-win="close" class="close" aria-label="Cerrar">&#x2715;</button>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <section id="login" class="screen">
+    <div class="login-card glass">
+      <div class="logo-orb"><span></span></div>
+      <h1>Glasscord</h1>
+      <p class="muted">Conectate con el token de tu bot de Discord.</p>
+      <form id="login-form">
+        <input id="token" type="password" placeholder="Token del bot" autocomplete="off" spellcheck="false" />
+        <label class="check"><input type="checkbox" id="remember" checked /> <span>Recordar en este equipo (cifrado)</span></label>
+        <button class="btn primary" type="submit">Conectar</button>
+        <button class="btn ghost" type="button" id="demo-btn">Probar el modo demo</button>
+      </form>
+      <details class="howto">
+        <summary>¿Cómo saco un token?</summary>
+        <ol>
+          <li>Entrá a discord.com/developers/applications y creá una app.</li>
+          <li>En <b>Bot</b>: Reset Token, copialo y activá <b>Message Content Intent</b>.</li>
+          <li>En <b>OAuth2 → URL Generator</b>: marcá <i>bot</i>, con los permisos Ver canales, Enviar mensajes, Leer historial y Agregar reacciones. Abrí la URL e invitalo a tu server.</li>
+        </ol>
+      </details>
+      <p class="error" id="login-error"></p>
+    </div>
+  </section>
+
+  <!-- APP -->
+  <main id="app" class="screen hidden">
+    <nav class="rail glass" id="rail">
+      <button class="rail-item home" id="home-btn" title="Inicio"><span class="pill"></span><div class="gicon">◎</div></button>
+      <div class="rail-sep"></div>
+      <div id="guilds" class="guilds"></div>
+      <div class="rail-spacer"></div>
+      <button class="rail-item" id="settings-btn" title="Ajustes (Ctrl+,)"><div class="gicon">⚙︎</div></button>
+    </nav>
+
+    <aside class="sidebar glass">
+      <header class="side-head"><h2 id="guild-name">—</h2></header>
+      <div class="search-wrap"><input id="chan-filter" placeholder="Buscar canal" /></div>
+      <div id="channels" class="channels"></div>
+      <footer class="me">
+        <img id="me-avatar" class="avatar" alt="" />
+        <div class="me-info"><b id="me-name">—</b><span id="me-status" class="status-dot">en línea</span></div>
+        <button class="icon-btn" id="logout-btn" title="Cerrar sesión">⎋</button>
+      </footer>
+    </aside>
+
+    <section class="chat glass">
+      <header class="chat-head">
+        <span class="hash">#</span><h3 id="chan-name">elegí un canal</h3>
+        <span id="chan-topic" class="muted topic"></span>
+        <button class="icon-btn" id="palette-btn" title="Saltar a… (Ctrl+K)">⌘K</button>
+      </header>
+      <div id="messages" class="messages">
+        <div class="empty"><div class="logo-orb small"><span></span></div><p>Elegí un canal para empezar.</p></div>
+      </div>
+      <div class="typing" id="typing"></div>
+      <div class="reply-bar hidden" id="reply-bar"><span id="reply-text"></span><button class="icon-btn" id="reply-cancel">✕</button></div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Escribí un mensaje…" disabled></textarea>
+        <button class="send" type="submit" aria-label="Enviar">↑</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- SETTINGS -->
+  <div class="sheet-backdrop hidden" id="settings">
+    <div class="sheet glass">
+      <header class="sheet-head">
+        <div class="seg" id="tabs">
+          <button data-tab="look" class="on">Apariencia</button>
+          <button data-tab="glass">Vidrio</button>
+          <button data-tab="motion">Movimiento</button>
+          <button data-tab="adv">Avanzado</button>
+          <span class="seg-thumb"></span>
+        </div>
+        <button class="icon-btn" id="settings-close">✕</button>
+      </header>
+      <div class="sheet-body">
+        <div class="tab on" data-pane="look">
+          <h4>Presets</h4>
+          <div class="presets" id="presets"></div>
+          <h4>Tema</h4>
+          <div class="seg small" data-setting="theme">
+            <button data-v="system">Sistema</button><button data-v="dark">Oscuro</button><button data-v="light">Claro</button>
+          </div>
+          <h4>Color de acento</h4>
+          <div class="swatches" id="swatches"></div>
+          <div class="row"><label>Personalizado</label><input type="color" data-setting="accent" /></div>
+          <div class="row"><label>Tamaño de letra</label><input type="range" min="12" max="18" step="1" data-setting="fontSize" /><output></output></div>
+          <div class="row"><label>Fuente</label>
+            <select data-setting="font">
+              <option value="system">SF / Sistema</option><option value="rounded">Redondeada</option><option value="mono">Mono</option><option value="serif">Serif</option>
+            </select></div>
+          <div class="row"><label>Modo compacto</label><input type="checkbox" class="toggle" data-setting="compact" /></div>
+          <div class="row"><label>Avatares</label><input type="checkbox" class="toggle" data-setting="avatars" /></div>
+        </div>
+
+        <div class="tab" data-pane="glass">
+          <div class="row"><label>Blur</label><input type="range" min="0" max="80" data-setting="blur" /><output></output></div>
+          <div class="row"><label>Opacidad del vidrio</label><input type="range" min="0" max="95" data-setting="glassAlpha" /><output></output></div>
+          <div class="row"><label>Saturación</label><input type="range" min="100" max="250" step="5" data-setting="saturate" /><output></output></div>
+          <div class="row"><label>Bordes redondeados</label><input type="range" min="0" max="32" data-setting="radius" /><output></output></div>
+          <div class="row"><label>Separación de paneles</label><input type="range" min="0" max="20" data-setting="gap" /><output></output></div>
+          <div class="row"><label>Brillo del borde</label><input type="range" min="0" max="40" data-setting="rim" /><output></output></div>
+          <h4>Fondo</h4>
+          <div class="seg small" data-setting="wallpaper">
+            <button data-v="blobs">Aurora</button><button data-v="image">Imagen</button><button data-v="none">Escritorio</button>
+          </div>
+          <div class="row"><label>URL de imagen</label><input type="text" data-setting="wallpaperUrl" placeholder="https://…" /></div>
+          <p class="muted tiny" id="native-note"></p>
+        </div>
+
+        <div class="tab" data-pane="motion">
+          <div class="row"><label>Animaciones</label><input type="checkbox" class="toggle" data-setting="motion" /></div>
+          <div class="row"><label>Velocidad</label><input type="range" min="0.4" max="2" step="0.1" data-setting="speed" /><output></output></div>
+          <div class="row"><label>Rebote (spring)</label><input type="range" min="0" max="10" step="1" data-setting="bounce" /><output></output></div>
+          <div class="row"><label>Aurora en movimiento</label><input type="checkbox" class="toggle" data-setting="animateBg" /></div>
+          <div class="row"><label>Efecto hover 3D en paneles</label><input type="checkbox" class="toggle" data-setting="tilt" /></div>
+        </div>
+
+        <div class="tab" data-pane="adv">
+          <h4>CSS personalizado</h4>
+          <textarea id="custom-css-input" spellcheck="false" placeholder=".chat { --radius: 4px }"></textarea>
+          <div class="btn-row">
+            <button class="btn" id="export-btn">Exportar tema</button>
+            <button class="btn" id="import-btn">Importar tema</button>
+            <button class="btn danger" id="reset-btn">Restablecer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PALETTE -->
+  <div class="palette-backdrop hidden" id="palette">
+    <div class="palette glass">
+      <input id="palette-input" placeholder="Saltar a un canal o servidor…" />
+      <div id="palette-list"></div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+  <script src="demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

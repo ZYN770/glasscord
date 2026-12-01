@@ -1,0 +1,25 @@
+{
+  "name": "glasscord",
+  "version": "0.1.0",
+  "description": "Cliente de escritorio para Discord, con vidrio, blur y animaciones",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.glasscord",
+    "productName": "Glasscord",
+    "files": ["main.js", "preload.js", "discord.js", "renderer/**"],
+    "mac": { "target": "dmg" },
+    "win": { "target": "nsis" },
+    "linux": { "target": "AppImage" }
+  }
+}
