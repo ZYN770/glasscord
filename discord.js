@@ -156,7 +156,7 @@ class DiscordClient extends EventEmitter {
   openDM(userId) {
     return this.rest('POST', '/users/@me/channels', { recipient_id: userId });
   }
-  user(userId) {
+  fetchUser(userId) {
     return this.rest('GET', `/users/${userId}`);
   }
   // necesita "Server Members Intent" activado en el Developer Portal; si no, devuelve error
