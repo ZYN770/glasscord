@@ -153,6 +153,16 @@ class DiscordClient extends EventEmitter {
     if (replyTo) body.message_reference = { message_id: replyTo };
     return this.rest('POST', `/channels/${channelId}/messages`, body);
   }
+  openDM(userId) {
+    return this.rest('POST', '/users/@me/channels', { recipient_id: userId });
+  }
+  user(userId) {
+    return this.rest('GET', `/users/${userId}`);
+  }
+  // necesita "Server Members Intent" activado en el Developer Portal; si no, devuelve error
+  members(guildId) {
+    return this.rest('GET', `/guilds/${guildId}/members?limit=1000`);
+  }
   typing(channelId) {
     return this.rest('POST', `/channels/${channelId}/typing`);
   }

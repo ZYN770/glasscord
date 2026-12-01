@@ -423,3 +423,28 @@ input[type="color"]::-webkit-color-swatch { border: 1px solid var(--line); borde
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="force"]) .blob { animation: none; }
 }
+
+/* ───────────── Mensajes directos y perfiles ───────────── */
+.avatar.sm { width: 28px; height: 28px; }
+.avatar.xl { width: 72px; height: 72px; margin: 0 auto; box-shadow: 0 10px 30px -8px rgba(0,0,0,.5); }
+.new-dm { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin: 2px 0 8px; border-radius: 10px; font-weight: 600; color: var(--accent); background: rgb(var(--accent-rgb) / .12); transition: background var(--d1), transform var(--d2) var(--spring); }
+.new-dm span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 14px; transition: transform var(--d2) var(--spring); }
+.new-dm:hover { background: rgb(var(--accent-rgb) / .2); }
+.new-dm:hover span { transform: rotate(90deg); }
+.new-dm:active { transform: scale(.97); }
+.chan.dm { padding: 5px 10px; gap: 10px; }
+.chan.dm .cnt { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff453a; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; animation: popIn var(--d2) var(--spring); }
+.chan.dm.unread:has(.cnt)::after { display: none; }
+.pal-item .avatar.sm { width: 28px; height: 28px; }
+.msg .av, .msg .author { cursor: pointer; }
+.msg .author:hover { text-decoration: underline; }
+
+.profile { position: fixed; z-index: 120; width: 260px; padding: 0 16px 16px; text-align: center; overflow: hidden; --glass-alpha: .78; transform-origin: left center; animation: profileIn var(--d3) var(--spring) both; }
+.profile.out { animation: profileOut 200ms var(--ease) forwards; }
+.profile-banner { height: 64px; margin: 0 -16px -36px; background: linear-gradient(135deg, rgb(var(--accent-rgb)), #bf5af2 70%, #ff375f); }
+.profile .avatar.xl { position: relative; border: 4px solid rgb(var(--glass-rgb)); }
+.profile-info { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 10px 0 14px; }
+.profile-info b { font-size: 17px; }
+.profile .btn { width: 100%; }
+@keyframes profileIn { from { opacity: 0; transform: translateX(-12px) scale(.92); } }
+@keyframes profileOut { to { opacity: 0; transform: scale(.95); } }

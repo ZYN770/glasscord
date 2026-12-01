@@ -35,6 +35,7 @@ Glasscord se conecta con un **token de bot** usando la API oficial (gateway + RE
 - Ajustes en vivo: 6 presets, tema claro/oscuro/sistema, color de acento, blur, opacidad, saturación, bordes, separación, brillo del borde, fuente, tamaño, modo compacto, velocidad y rebote de las animaciones.
 - CSS propio, y exportar o importar temas en `.json`.
 - Chat: markdown (negrita, cursiva, código, spoilers, citas, menciones, emojis custom), imágenes con visor, embeds, respuestas, reacciones en vivo, "escribiendo…", no leídos y menciones con badge, notificaciones, scroll infinito hacia atrás.
+- Mensajes directos: tocá un avatar o usá **Nuevo mensaje** para escribirle a alguien por privado. Los DMs que le manden al bot aparecen en Inicio, con badge y notificación. Ojo: el mensaje lo envía tu bot, y la persona tiene que estar en un server donde esté el bot. Para buscar entre todos los miembros activá **Server Members Intent** en el Developer Portal. La lista de amigos de Discord no está disponible para bots.
 - Atajos: `Ctrl/⌘+K` paleta, `Ctrl/⌘+,` ajustes, `Alt+↑/↓` cambiar de canal, `Esc` cerrar.
 
 ## Estructura

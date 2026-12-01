@@ -73,7 +73,23 @@
     msgs: new Map(), // channelId -> array (viejo → nuevo)
     unread: new Set(), mentions: new Map(), collapsed: new Set(), recent: [],
     replyTo: null, typing: new Map(), loadingOlder: false, noMore: new Set(),
+    dms: [], users: new Map(),
   };
+  const dmKey = () => 'glasscord.dms.' + (state.me?.id || 'x');
+  const saveDMs = () => { try { localStorage.setItem(dmKey(), JSON.stringify(state.dms.slice(0, 60))); } catch {} };
+  const loadDMs = () => { try { state.dms = JSON.parse(localStorage.getItem(dmKey()) || '[]'); } catch { state.dms = []; } };
+  const rememberUser = (u) => { if (u?.id && u.id !== state.me?.id) state.users.set(u.id, { ...(state.users.get(u.id) || {}), ...u }); };
+  // devuelve (y crea si hace falta) la entrada de DM para un canal
+  function ensureDM(channel) {
+    const rec = (channel.recipients || [])[0] || channel.recipient;
+    let dm = state.dms.find((x) => x.id === channel.id);
+    if (!dm) { dm = { id: channel.id, type: 1, name: userName(rec), recipient: rec }; state.dms.unshift(dm); }
+    else if (rec) { dm.recipient = rec; dm.name = userName(rec); }
+    rememberUser(rec);
+    saveDMs();
+    return dm;
+  }
+  const bumpDM = (id) => { const i = state.dms.findIndex((x) => x.id === id); if (i > 0) { state.dms.unshift(state.dms.splice(i, 1)[0]); saveDMs(); } };
 
   // ───────────── Utilidades Discord ─────────────
   const CDN = 'https://cdn.discordapp.com';
@@ -94,7 +110,7 @@
     if (d.toDateString() === y.toDateString()) return 'Ayer';
     return new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
   };
-  const chanById = (id) => { for (const g of state.guilds) { const c = g.channels.find((x) => x.id === id); if (c) return { g, c }; } return null; };
+  const chanById = (id) => { for (const g of state.guilds) { const c = g.channels.find((x) => x.id === id); if (c) return { g, c }; } const dm = state.dms.find((x) => x.id === id); return dm ? { g: null, c: dm } : null; };
 
   function markdown(text, msg) {
     let s = esc(text);
@@ -147,6 +163,7 @@
     unsub.push(
       api.onReady((u) => {
         state.me = u;
+        loadDMs();
         $('#me-name').textContent = userName(u);
         $('#me-avatar').src = avatarUrl(u);
         $('#tb-title').textContent = 'Glasscord' + (api.demo ? ' · demo' : '');
@@ -175,7 +192,8 @@
   $('#demo-btn').addEventListener('click', () => { bind(window.demoBackend); api.connect('demo'); });
   $('#logout-btn').addEventListener('click', async () => {
     await api.logout();
-    Object.assign(state, { me: null, guilds: [], guild: null, channel: null, msgs: new Map(), recent: [] });
+    Object.assign(state, { me: null, guilds: [], guild: null, channel: null, msgs: new Map(), recent: [], dms: [], users: new Map() });
+    membersLoaded = false;
     state.unread.clear(); state.mentions.clear();
     $('#guilds').innerHTML = ''; $('#channels').innerHTML = '';
     resetChat();
@@ -205,11 +223,15 @@
       if (n) el.append(h(`<span class="badge">${n > 99 ? '99+' : n}</span>`));
       el.querySelector('.pill').style.cssText = unread && !el.classList.contains('on') ? 'transform:translateY(-50%) scaleY(1);height:8px' : '';
     });
-    $('#home-btn').classList.toggle('on', !state.guild);
+    const home = $('#home-btn');
+    home.classList.toggle('on', !state.guild);
+    home.querySelector('.badge')?.remove();
+    const dmCount = state.dms.reduce((a, d) => a + (state.mentions.get(d.id) || 0), 0);
+    if (dmCount) home.append(h(`<span class="badge">${dmCount > 99 ? '99+' : dmCount}</span>`));
   }
   function selectGuild(id) {
     state.guild = state.guilds.find((g) => g.id === id) || null;
-    $('#guild-name').textContent = state.guild ? state.guild.name : 'Recientes';
+    $('#guild-name').textContent = state.guild ? state.guild.name : 'Mensajes directos';
     $('#chan-filter').value = '';
     renderChannels();
     updateBadges();
@@ -232,8 +254,16 @@
       return el;
     };
     if (!state.guild) {
-      if (!state.recent.length) box.append(h('<p class="muted tiny" style="padding:12px">Los canales que visites aparecen acá.</p>'));
-      state.recent.forEach((id) => { const r = chanById(id); if (r) box.append(btn(r.c)); });
+      const nb = h('<button class="new-dm"><span>＋</span> Nuevo mensaje</button>');
+      nb.addEventListener('click', openPeople);
+      box.append(nb);
+      const dms = state.dms.filter((d) => !q || d.name.toLowerCase().includes(q));
+      if (!dms.length) box.append(h('<p class="muted tiny" style="padding:12px">Todavía no hay mensajes directos. Tocá <b>Nuevo mensaje</b> o un avatar en el chat para escribirle a alguien.</p>'));
+      dms.forEach((d) => {
+        const el = h(`<button class="chan dm ${state.channel?.id === d.id ? 'on' : ''} ${state.unread.has(d.id) ? 'unread' : ''}" data-id="${d.id}" style="--i:${i++}"><img class="avatar sm" src="${esc(avatarUrl(d.recipient))}" alt=""><span class="n">${esc(d.name)}</span>${state.mentions.get(d.id) ? `<span class="cnt">${state.mentions.get(d.id)}</span>` : ''}</button>`);
+        el.addEventListener('click', () => selectChannel(d.id));
+        box.append(el);
+      });
       return;
     }
     const chans = state.guild.channels.filter((c) => c.type !== 4 && (!q || c.name.toLowerCase().includes(q)));
@@ -259,12 +289,14 @@
     state.replyTo = null; $('#reply-bar').classList.add('hidden');
     $$('#channels .chan').forEach((el) => { el.classList.toggle('on', el.dataset.id === id); if (el.dataset.id === id) el.classList.remove('unread'); });
     updateBadges();
+    const isDM = r.c.type === 1;
+    if (isDM && state.guild) { state.guild = null; $('#guild-name').textContent = 'Mensajes directos'; renderChannels(); updateBadges(); }
     $('#chan-name').textContent = r.c.name;
-    $('#chan-topic').textContent = r.c.topic || '';
-    $('.chat-head .hash').textContent = ICONS[r.c.type] || '#';
+    $('#chan-topic').textContent = isDM ? 'Mensaje directo · lo envía tu bot' : r.c.topic || '';
+    $('.chat-head .hash').textContent = isDM ? '@' : ICONS[r.c.type] || '#';
     const input = $('#input');
     input.disabled = false;
-    input.placeholder = `Escribí en #${r.c.name}`;
+    input.placeholder = isDM ? `Escribile a @${r.c.name}` : `Escribí en #${r.c.name}`;
     input.focus();
     renderTyping();
 
@@ -293,6 +325,7 @@
   const grouped = (prev, m) => prev && !m.referenced_message && prev.author?.id === m.author?.id && new Date(m.timestamp) - new Date(prev.timestamp) < 7 * 60e3 && new Date(prev.timestamp).toDateString() === new Date(m.timestamp).toDateString();
 
   function msgEl(m, prev, isNew) {
+    rememberUser(m.author);
     const d = new Date(m.timestamp);
     const head = !grouped(prev, m);
     const mentioned = state.me && ((m.mentions || []).some((u) => u.id === state.me.id) || m.mention_everyone);
@@ -323,7 +356,13 @@
     const box = $('#messages');
     const list = state.msgs.get(state.channel.id) || [];
     box.innerHTML = '';
-    if (!list.length) { box.innerHTML = `<div class="empty"><div class="logo-orb small"><span></span></div><p>Este es el comienzo de <b>#${esc(state.channel.name)}</b>.</p></div>`; return; }
+    if (!list.length) {
+      const c = state.channel;
+      box.innerHTML = c.type === 1
+        ? `<div class="empty"><img class="avatar xl" src="${esc(avatarUrl(c.recipient))}" alt=""><p>Este es el comienzo de tu conversación con <b>${esc(c.name)}</b>.</p></div>`
+        : `<div class="empty"><div class="logo-orb small"><span></span></div><p>Este es el comienzo de <b>#${esc(c.name)}</b>.</p></div>`;
+      return;
+    }
     if (!state.noMore.has(state.channel.id)) box.append(h('<button class="load-more">Cargar mensajes anteriores</button>'));
     let prev = null;
     for (const m of list) {
@@ -341,8 +380,11 @@
     const prev = list[list.length - 2];
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
     box.querySelector('.empty')?.remove();
-    if (!prev || new Date(prev.timestamp).toDateString() !== new Date(m.timestamp).toDateString()) box.append(h(`<div class="day">${fmtDay(new Date(m.timestamp))}</div>`));
     const pending = m.nonce && box.querySelector(`.msg.pending[data-nonce="${CSS.escape(String(m.nonce))}"]`);
+    if (!prev || new Date(prev.timestamp).toDateString() !== new Date(m.timestamp).toDateString()) {
+      const day = h(`<div class="day">${fmtDay(new Date(m.timestamp))}</div>`);
+      if (pending) { if (!pending.previousElementSibling?.classList.contains('day')) pending.before(day); } else box.append(day);
+    }
     const el = msgEl(m, prev, !pending);
     if (pending) pending.replaceWith(el); else box.append(el);
     if (nearBottom || m.author?.id === state.me?.id) box.scrollTo({ top: box.scrollHeight, behavior: S.motion ? 'smooth' : 'auto' });
@@ -382,6 +424,7 @@
     if (!msgNode) return;
     const m = (state.msgs.get(state.channel.id) || []).find((x) => x.id === msgNode.dataset.id);
     if (!m) return;
+    if (t.closest('.av, .author')) return showProfile(m.author, t.closest('.av, .author'));
     const reactBtn = t.closest('.reaction');
     const tool = t.closest('[data-act]');
     if (reactBtn) return react(m, reactBtn.dataset.emoji, msgNode);
@@ -422,16 +465,26 @@
     if (t === 'MESSAGE_CREATE') {
       const list = state.msgs.get(cid);
       if (list) { if (list.some((x) => x.id === d.id)) return; list.push(d); }
+      rememberUser(d.author);
+      const isDM = !d.guild_id && !state.guilds.some((g) => g.channels.some((c) => c.id === cid));
+      if (isDM) {
+        const known = state.dms.find((x) => x.id === cid);
+        ensureDM({ id: cid, recipients: [d.author?.id !== state.me?.id ? d.author : known?.recipient] });
+        bumpDM(cid);
+        if (!state.guild) renderChannels();
+      }
       state.typing.get(cid)?.delete(d.author?.id); renderTyping();
       if (state.channel?.id === cid && list) return appendMessage(d);
       if (d.author?.id === state.me?.id) return;
       state.unread.add(cid);
-      const mentioned = (d.mentions || []).some((u) => u.id === state.me?.id);
+      const mentioned = isDM || (d.mentions || []).some((u) => u.id === state.me?.id);
       if (mentioned) {
         state.mentions.set(cid, (state.mentions.get(cid) || 0) + 1);
         if (document.hidden && 'Notification' in window) new Notification(userName(d.author), { body: d.content, icon: avatarUrl(d.author), silent: false });
       }
       $(`#channels .chan[data-id="${cid}"]`)?.classList.add('unread');
+      if (isDM && !state.guild) renderChannels();
+      if (isDM) toast(`💬 ${userName(d.author)}: ${(d.content || '').slice(0, 60)}`);
       updateBadges();
     } else if (t === 'MESSAGE_UPDATE') {
       const m = state.msgs.get(cid)?.find((x) => x.id === d.id);
@@ -519,7 +572,7 @@
   function openLayer(id) { const el = $('#' + id); el.classList.remove('hidden', 'closing'); }
   function closeLayer(id) {
     const el = $('#' + id);
-    if (el.classList.contains('hidden')) return;
+    if (!el || el.classList.contains('hidden')) return;
     el.classList.add('closing');
     setTimeout(() => el.classList.add('hidden'), S.motion ? 240 / S.speed : 0);
   }
@@ -620,6 +673,8 @@
       if (!q || g.name.toLowerCase().includes(q)) items.push({ label: g.name, sub: 'servidor', icon: '◉', run: () => selectGuild(g.id) });
       for (const c of g.channels) if ((c.type === 0 || c.type === 5) && (!q || c.name.toLowerCase().includes(q))) items.push({ label: c.name, sub: g.name, icon: ICONS[c.type], run: () => { if (state.guild?.id !== g.id) selectGuild(g.id); selectChannel(c.id); } });
     }
+    for (const d of state.dms) if (!q || d.name.toLowerCase().includes(q)) items.push({ label: d.name, sub: 'mensaje directo', icon: '@', run: () => selectChannel(d.id) });
+    if (!q || 'nuevo mensaje directo dm amigo'.includes(q)) items.push({ label: 'Nuevo mensaje directo', sub: 'DM', icon: '＋', run: openPeople });
     for (const [id, p] of Object.entries(PRESETS)) if (q && ('tema ' + p.name).toLowerCase().includes(q)) items.push({ label: 'Tema: ' + p.name, sub: 'preset', icon: '✦', run: () => $(`.preset[data-p="${id}"]`).click() });
     if (!q || 'ajustes'.includes(q)) items.push({ label: 'Ajustes', sub: 'Ctrl+,', icon: '⚙︎', run: openSettings });
     palItems = items.slice(0, 40);
@@ -639,12 +694,104 @@
   $('#palette-list').addEventListener('click', (e) => { const b = e.target.closest('.pal-item'); if (b) runPal(+b.dataset.i); });
   $('#palette').addEventListener('click', (e) => { if (e.target.id === 'palette') closeLayer('palette'); });
 
+  // ───────────── Mensajes directos ─────────────
+  async function startDM(user) {
+    closeProfile(); closeLayer('people');
+    if (!user?.id) return;
+    if (user.id === state.me?.id) return toast('Ese sos vos 😅');
+    try {
+      const ch = await api.openDM(user.id);
+      const dm = ensureDM({ ...ch, recipients: ch.recipients?.length ? ch.recipients : [user] });
+      bumpDM(dm.id);
+      selectGuild(null);
+      selectChannel(dm.id);
+    } catch (e) {
+      toast(String(e.message || e).includes('50007') ? 'Esa persona no acepta DMs del bot' : 'No se pudo abrir el DM: tiene que compartir un server con el bot', true);
+    }
+  }
+
+  // tarjeta de perfil flotante
+  function closeProfile() {
+    const p = $('.profile');
+    if (!p) return;
+    p.classList.add('out');
+    setTimeout(() => p.remove(), 200);
+  }
+  function showProfile(u, anchor) {
+    $('.profile')?.remove();
+    if (!u) return;
+    const isMe = u.id === state.me?.id;
+    const card = h(`<div class="profile glass">
+      <div class="profile-banner"></div>
+      <img class="avatar xl" src="${esc(avatarUrl(u))}" alt="">
+      <div class="profile-info"><b>${esc(userName(u))}</b>${u.bot ? ' <span class="bot-tag">BOT</span>' : ''}<span class="muted">@${esc(u.username || '')}</span></div>
+      ${isMe || u.bot ? '' : '<button class="btn primary">💬 Enviar mensaje</button>'}
+    </div>`);
+    card.querySelector('.btn')?.addEventListener('click', () => startDM(u));
+    document.body.append(card);
+    const r = anchor.getBoundingClientRect();
+    const top = Math.min(innerHeight - card.offsetHeight - 12, Math.max(44, r.top - 20));
+    card.style.top = top + 'px';
+    card.style.left = Math.min(innerWidth - card.offsetWidth - 12, r.right + 12) + 'px';
+  }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.profile, .av, .author')) closeProfile(); });
+
+  // buscador de personas
+  let peopleList = [], peopleIdx = 0, membersLoaded = false;
+  async function loadMembers() {
+    if (membersLoaded || !api.members) return;
+    membersLoaded = true;
+    const results = await Promise.allSettled(state.guilds.map((g) => api.members(g.id)));
+    let ok = false;
+    for (const r of results) if (r.status === 'fulfilled') { ok = true; (r.value || []).forEach((mb) => mb.user && !mb.user.bot && rememberUser({ ...mb.user, global_name: mb.nick || mb.user.global_name })); }
+    if (!ok && state.guilds.length) $('#people-note').innerHTML = 'Para ver a todos los miembros activá <b>Server Members Intent</b> en el Developer Portal. Mientras tanto aparecen los que viste en el chat, o pegá un ID.';
+    if (!$('#people').classList.contains('hidden')) renderPeople();
+  }
+  function renderPeople() {
+    const q = $('#people-input').value.trim().toLowerCase();
+    const isId = /^\d{15,21}$/.test(q);
+    peopleList = [...state.users.values()].filter((u) => !u.bot && (!q || userName(u).toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q))).slice(0, 50);
+    if (isId && !peopleList.some((u) => u.id === q)) peopleList.unshift({ id: q, username: q, global_name: 'Usuario con ID ' + q, byId: true });
+    peopleIdx = Math.min(peopleIdx, Math.max(0, peopleList.length - 1));
+    $('#people-list').innerHTML = peopleList.map((u, i) => `<button class="pal-item ${i === peopleIdx ? 'on' : ''}" data-i="${i}">${u.byId ? '<span style="width:28px;text-align:center">#</span>' : `<img class="avatar sm" src="${esc(avatarUrl(u))}" alt="">`}${esc(userName(u))}<small>${u.byId ? 'pegar ID' : '@' + esc(u.username || '')}</small></button>`).join('')
+      || '<p class="muted tiny" style="padding:12px">No encontré a nadie. Pegá el ID de usuario (clic derecho → Copiar ID, con el modo desarrollador de Discord activado).</p>';
+    $('#people-list .on')?.scrollIntoView({ block: 'nearest' });
+  }
+  async function pickPerson(i) {
+    let u = peopleList[i];
+    if (!u) return;
+    if (u.byId) { try { u = await api.user(u.id); } catch { return toast('No existe un usuario con ese ID', true); } }
+    startDM(u);
+  }
+  function openPeople() {
+    if (!$('#people')) {
+      document.body.append(h(`<div class="palette-backdrop hidden" id="people"><div class="palette glass">
+        <input id="people-input" placeholder="¿A quién le querés escribir? Nombre o ID…" />
+        <div id="people-list"></div>
+        <p class="muted tiny" id="people-note" style="padding:8px 12px 4px">El mensaje lo envía tu bot. La persona tiene que estar en un server donde esté el bot.</p>
+      </div></div>`));
+      $('#people').addEventListener('click', (e) => { if (e.target.id === 'people') closeLayer('people'); });
+      $('#people-input').addEventListener('input', () => { peopleIdx = 0; renderPeople(); });
+      $('#people-input').addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') { peopleIdx = (peopleIdx + 1) % Math.max(1, peopleList.length); renderPeople(); e.preventDefault(); }
+        if (e.key === 'ArrowUp') { peopleIdx = (peopleIdx - 1 + peopleList.length) % Math.max(1, peopleList.length); renderPeople(); e.preventDefault(); }
+        if (e.key === 'Enter') { e.preventDefault(); pickPerson(peopleIdx); }
+      });
+      $('#people-list').addEventListener('click', (e) => { const b = e.target.closest('.pal-item'); if (b) pickPerson(+b.dataset.i); });
+    }
+    openLayer('people');
+    $('#people-input').value = ''; peopleIdx = 0;
+    renderPeople();
+    $('#people-input').focus();
+    loadMembers();
+  }
+
   // ───────────── Atajos ─────────────
   document.addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
     if (mod && e.key === ',') { e.preventDefault(); if (!$('#app').classList.contains('hidden')) openSettings(); }
-    if (e.key === 'Escape') { closeLayer('palette'); closeLayer('settings'); $('.lightbox')?.remove(); }
+    if (e.key === 'Escape') { closeLayer('palette'); closeLayer('settings'); closeLayer('people'); closeProfile(); $('.lightbox')?.remove(); }
     if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && state.guild) {
       const chans = state.guild.channels.filter((c) => c.type === 0 || c.type === 5);
       const i = chans.indexOf(state.channel);

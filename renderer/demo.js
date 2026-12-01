@@ -52,6 +52,12 @@
     e1: [m('bot', '```js\nconst win = new BrowserWindow({ vibrancy: "under-window" })\n```'), m('luna', 'eso activa el blur nativo en mac')],
   };
 
+  const dms = {};
+  const dmFor = (u) => {
+    if (!dms[u.id]) { dms[u.id] = { id: 'dm' + u.id, type: 1, recipients: [u] }; store[dms[u.id].id] ||= []; }
+    return dms[u.id];
+  };
+
   const replies = ['jajaja sí', 'tal cual 🙌', 'eso!', 'me encanta como se ve', 'ahora lo pruebo', 'bro qué lindo quedó 😮‍💨'];
 
   window.demoBackend = {
@@ -64,7 +70,17 @@
     connect: async () => {
       setTimeout(() => emit('dc:ready', users.me), 250);
       setTimeout(() => emit('dc:guilds', guilds), 400);
+      // un amigo le escribe al bot por privado
+      setTimeout(() => {
+        const dm = dmFor(users.vale);
+        const msg = m('vale', 'che, ¿ya probaste los mensajes directos? 👀', { channel_id: dm.id, timestamp: new Date().toISOString() });
+        store[dm.id].push(msg);
+        emit('dc:event', { t: 'MESSAGE_CREATE', d: msg });
+      }, 5000);
     },
+    openDM: async (userId) => dmFor(Object.values(users).find((u) => u.id === userId) || { id: userId, username: 'usuario' + userId.slice(-3) }),
+    user: async (userId) => Object.values(users).find((u) => u.id === userId) || { id: userId, username: 'usuario' + userId.slice(-3) },
+    members: async () => Object.values(users).filter((u) => u.id !== '1').map((user) => ({ user })),
     messages: async (id, before) => {
       await new Promise((r) => setTimeout(r, 350));
       const list = store[id] || [];
@@ -76,7 +92,9 @@
       (store[id] ||= []).push(msg);
       setTimeout(() => emit('dc:event', { t: 'MESSAGE_CREATE', d: msg }), 60);
       // alguien "responde"
-      const who = ['vale', 'santi', 'luna'][Math.floor(Math.random() * 3)];
+      const dmUser = Object.values(dms).find((x) => x.id === id)?.recipients[0];
+      const who = dmUser ? Object.keys(users).find((k) => users[k].id === dmUser.id) : ['vale', 'santi', 'luna'][Math.floor(Math.random() * 3)];
+      if (!who || who === 'bot') return msg;
       setTimeout(() => emit('dc:event', { t: 'TYPING_START', d: { channel_id: id, user_id: users[who].id, member: { user: users[who] } } }), 900);
       setTimeout(() => {
         const r = m(who, replies[Math.floor(Math.random() * replies.length)], { channel_id: id, timestamp: new Date().toISOString() });
