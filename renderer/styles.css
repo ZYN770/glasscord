@@ -450,3 +450,6 @@ input[type="color"]::-webkit-color-swatch { border: 1px solid var(--line); borde
 @keyframes profileOut { to { opacity: 0; transform: scale(.95); } }
 .toast { max-width: min(560px, 90vw); text-align: center; border-radius: 18px; }
 .msg.failed { cursor: pointer; }
+.gicon.add { color: #30d158; font-size: 20px; font-weight: 400; }
+.rail-item:hover .gicon.add { background-color: #30d158; color: #fff; }
+.rail-item:hover .gicon.add { transform: rotate(90deg); }

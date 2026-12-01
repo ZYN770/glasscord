@@ -259,6 +259,12 @@
     if (first && (!state.channel || !state.guild.channels.includes(state.channel))) selectChannel(first.id);
   }
   $('#home-btn').addEventListener('click', () => selectGuild(null));
+  // link de invitación armado con el ID del bot (ver canales, enviar, leer historial, reaccionar)
+  $('#invite-btn').addEventListener('click', () => {
+    if (!state.me || api.demo) return toast('Conectate con tu bot para invitarlo a un server');
+    window.open(`https://discord.com/oauth2/authorize?client_id=${state.me.id}&scope=bot&permissions=68672`);
+    toast('Elegí el server en el navegador y tocá Autorizar ✨');
+  });
 
   // ───────────── Canales ─────────────
   const ICONS = { 0: '#', 5: '📣', 2: '🔊', 15: '💬' };
