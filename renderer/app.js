@@ -136,6 +136,26 @@
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[i]);
   }
 
+  // traduce los errores de Discord a algo entendible
+  const DC_ERRORS = {
+    50278: 'Tu bot no comparte ningún server con esa persona. Metelo a un server donde esté, o invitala al tuyo.',
+    50007: 'Esa persona tiene los DMs cerrados para este bot (o lo bloqueó).',
+    50001: 'El bot no tiene acceso a este canal.',
+    50013: 'Al bot le faltan permisos en este canal.',
+    50035: 'El mensaje no es válido (¿muy largo? el máximo es 2000 caracteres).',
+    10013: 'No existe un usuario con ese ID.',
+    40005: 'Archivo demasiado grande.',
+  };
+  function dcError(e, fallback) {
+    const raw = String(e?.message || e || '');
+    const code = raw.match(/"code":\s*(\d+)/)?.[1];
+    if (code && DC_ERRORS[code]) return DC_ERRORS[code];
+    if (/\b429\b/.test(raw)) return 'Vas muy rápido, esperá un toque.';
+    if (/\b403\b/.test(raw)) return 'El bot no tiene permiso para hacer eso.';
+    if (/fetch failed|ENOTFOUND|ECONN/.test(raw)) return 'Sin conexión a Discord.';
+    return fallback;
+  }
+
   // ───────────── Toasts ─────────────
   function toast(text, err) {
     const el = h(`<div class="toast glass ${err ? 'err' : ''}">${esc(text)}</div>`);
@@ -309,7 +329,7 @@
         if ((list || []).length < 50) state.noMore.add(id);
       } catch (e) {
         state.msgs.set(id, []);
-        toast(String(e.message || e).includes('403') || String(e).includes('50001') ? 'No tengo permiso para leer este canal' : 'No se pudieron cargar los mensajes', true);
+        toast(dcError(e, 'No se pudieron cargar los mensajes'), true);
       }
       if (state.channel?.id !== id) return;
     }
@@ -564,7 +584,10 @@
       box.querySelector(`.msg.pending[data-nonce="${nonce}"]`)?.remove();
     } catch (err) {
       el.classList.remove('pending'); el.classList.add('failed');
-      toast('No se pudo enviar: ' + (err.message || err), true);
+      el.title = 'Tocá para reintentar';
+      el.querySelector('.body').insertAdjacentHTML('beforeend', '<span class="edited">· no enviado, tocá para reintentar</span>');
+      el.addEventListener('click', () => { el.remove(); input.value = content; autosize(); input.focus(); }, { once: true });
+      toast(dcError(err, 'No se pudo enviar el mensaje'), true);
     }
   });
 
@@ -706,7 +729,7 @@
       selectGuild(null);
       selectChannel(dm.id);
     } catch (e) {
-      toast(String(e.message || e).includes('50007') ? 'Esa persona no acepta DMs del bot' : 'No se pudo abrir el DM: tiene que compartir un server con el bot', true);
+      toast(dcError(e, 'No se pudo abrir el DM: la persona tiene que compartir un server con el bot'), true);
     }
   }
 
