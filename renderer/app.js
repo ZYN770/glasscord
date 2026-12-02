@@ -205,9 +205,10 @@
     if (token.length < 50) return loginError('Ese token no parece válido.');
     loginError('');
     bind(window.glass);
-    $('#login-form .primary').textContent = 'Conectando…';
+    $('#login-form button[type=submit]').textContent = 'Conectando…';
     await api.connect(token, $('#remember').checked);
-    setTimeout(() => ($('#login-form .primary').textContent = 'Conectar'), 4000);
+    setTimeout(() => ($('#login-form button[type=submit]').textContent = 'Conectar bot'), 4000);
+    setTimeout(() => { if (!state.me && !$('#login').classList.contains('hidden')) loginError('No conectó. Revisá que el token sea el de la pestaña Bot (Reset Token) y que tengas internet.'); }, 12000);
   });
   $('#account-btn').addEventListener('click', () => {
     if (!window.glass) return loginError('El modo cuenta funciona en la app de escritorio (electron .), no en el navegador.');
@@ -915,7 +916,7 @@
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     if (window.glass) {
       const saved = await window.glass.savedToken();
-      if (saved) { bind(window.glass); window.glass.connect(saved, false); $('#login-form .primary').textContent = 'Conectando…'; }
+      if (saved) { bind(window.glass); window.glass.connect(saved, false); $('#login-form button[type=submit]').textContent = 'Conectando…'; }
     }
     if (new URLSearchParams(location.search).has('demo')) $('#demo-btn').click();
   })();
