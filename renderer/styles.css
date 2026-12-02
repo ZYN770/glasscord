@@ -464,3 +464,13 @@ input[type="color"]::-webkit-color-swatch { border: 1px solid var(--line); borde
 :root[data-settings-only="on"] .sheet-backdrop { background: transparent; backdrop-filter: none; padding-top: 30px; }
 :root[data-settings-only="on"] .sheet { width: calc(100vw - 20px); height: calc(100vh - 48px); }
 :root[data-settings-only="on"] .tb-controls button[data-win="max"] { display: none; }
+
+/* chips de cuentas guardadas */
+.acc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.acc-chips:empty { display: none; }
+.acc-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 4px; border-radius: 99px; background: var(--hover); border: 1px solid var(--line); font-weight: 600; font-size: .86em;
+  transition: transform var(--d2) var(--spring), background var(--d1), border-color var(--d1); animation: popIn var(--d3) var(--spring) both; animation-delay: calc(var(--i, 0) * 50ms / var(--speed)); }
+.acc-chip:hover { transform: translateY(-2px); background: var(--press); border-color: rgb(var(--accent-rgb) / .5); }
+.acc-chip:active { transform: scale(.95); }
+.acc-chip .av { width: 26px; height: 26px; border-radius: 50%; background: var(--accent) center / cover; color: #fff; display: grid; place-items: center; font-size: 12px; }
+.acc-chip.add .av { background: transparent; color: #30d158; font-size: 16px; }

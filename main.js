@@ -56,8 +56,20 @@ function createWindow() {
 // ───────────── modo cuenta: discord.com con el tema ─────────────
 const isDiscordHost = (u) => { try { return /(^|\.)discord(app)?\.com$/.test(new URL(u).hostname); } catch { return false; } };
 
-function setupDiscordSession() {
-  const ses = session.fromPartition('persist:discord');
+// ───────────── cuentas guardadas (cada una con su propia sesión aislada) ─────────────
+const loadAccounts = () => {
+  const a = readJson('accounts.json', null);
+  if (a && Array.isArray(a.list) && a.list.length) return a;
+  return { list: [{ id: 'main', name: 'Cuenta 1', avatar: null, partition: 'persist:discord' }], current: 'main' };
+};
+let accounts = null;
+const saveAccounts = () => writeJson('accounts.json', accounts);
+const currentAccount = () => accounts.list.find((x) => x.id === accounts.current) || accounts.list[0];
+const isSafeAvatar = (u) => typeof u === 'string' && /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//.test(u);
+const fromAccountWin = (e) => accountWin && !accountWin.isDestroyed() && e.sender === accountWin.webContents;
+
+function setupDiscordSession(partition = 'persist:discord') {
+  const ses = session.fromPartition(partition);
   if (ses.__glasscord) return ses;
   ses.__glasscord = true;
   // user agent de Chrome normal (sin "Electron" ni "glasscord")
@@ -108,10 +120,12 @@ async function applyAccountCss() {
   } catch {}
 }
 
-function createAccountWindow() {
-  const ses = setupDiscordSession();
+function createAccountWindow(bounds) {
+  const acc = currentAccount();
+  const ses = setupDiscordSession(acc.partition);
   accountWin = new BrowserWindow(glassWindow({
     width: 1320, height: 860, minWidth: 940, minHeight: 560,
+    ...(bounds || {}),
     title: 'Glasscord',
     webPreferences: { session: ses, preload: path.join(__dirname, 'account-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true },
   }));
@@ -119,7 +133,12 @@ function createAccountWindow() {
   accountWin.loadURL('https://discord.com/app');
   accountWin.webContents.on('dom-ready', () => { accountCssKey = null; applyAccountCss(); });
   accountWin.webContents.on('before-input-event', (e, input) => {
-    if (input.type === 'keyDown' && (input.control || input.meta) && input.shift && input.key.toLowerCase() === 'g') { e.preventDefault(); openSettingsWindow(); }
+    if (input.type !== 'keyDown' || !(input.control || input.meta) || !input.shift) return;
+    if (input.key.toLowerCase() === 'g') { e.preventDefault(); openSettingsWindow(); }
+    // Ctrl+Shift+1..9: cambiar de cuenta · Ctrl+Shift+0: modo bot
+    const n = /^Digit(\d)$/.exec(input.code || '')?.[1];
+    if (n === '0') { e.preventDefault(); exitToBot(); }
+    else if (n && accounts.list[+n - 1]) { e.preventDefault(); switchAccount(accounts.list[+n - 1].id); }
   });
   accountWin.webContents.setWindowOpenHandler(({ url }) => {
     if (isDiscordHost(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: { session: ses } } };
@@ -130,7 +149,26 @@ function createAccountWindow() {
     if (!isDiscordHost(url) && !/hcaptcha\.com|recaptcha/.test(url)) { e.preventDefault(); shell.openExternal(url); }
   });
   accountWin.on('page-title-updated', (e) => e.preventDefault());
-  accountWin.on('closed', () => { accountWin = null; if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close(); });
+  accountWin.on('closed', () => { if (!accountWin || accountWin.isDestroyed()) accountWin = null; });
+}
+
+function switchAccount(id) {
+  if (!accounts.list.some((x) => x.id === id)) return;
+  accounts.current = id;
+  saveAccounts();
+  setMode('account');
+  const old = accountWin && !accountWin.isDestroyed() ? accountWin : null;
+  const bounds = old ? old.getBounds() : undefined;
+  createAccountWindow(bounds); // la nueva primero, así la app no se cierra
+  if (old) old.destroy();
+  if (win && !win.isDestroyed()) win.close();
+}
+
+function exitToBot() {
+  setMode('bot');
+  if (!win || win.isDestroyed()) createWindow();
+  if (accountWin && !accountWin.isDestroyed()) { const w = accountWin; accountWin = null; w.destroy(); }
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close();
 }
 
 function openSettingsWindow() {
@@ -179,21 +217,45 @@ ipcMain.handle('settings:sync', (_e, s) => {
   writeJson('settings.json', s);
   applyAccountCss();
 });
-ipcMain.handle('account:open', () => {
+ipcMain.handle('account:open', (_e, id) => {
   client.disconnect();
-  setMode('account');
-  createAccountWindow();
-  if (win && !win.isDestroyed()) win.close();
+  switchAccount(typeof id === 'string' && accounts.list.some((x) => x.id === id) ? id : currentAccount().id);
 });
-ipcMain.handle('account:exit', () => {
-  setMode('bot');
-  if (!win || win.isDestroyed()) createWindow();
-  if (accountWin && !accountWin.isDestroyed()) accountWin.close();
-  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close();
-});
+ipcMain.handle('account:exit', () => exitToBot());
 ipcMain.handle('account:logout', async () => {
-  await session.fromPartition('persist:discord').clearStorageData();
+  await session.fromPartition(currentAccount().partition).clearStorageData();
   if (accountWin && !accountWin.isDestroyed()) accountWin.loadURL('https://discord.com/login');
+});
+ipcMain.handle('accounts:list', () => ({
+  list: accounts.list.map(({ id, name, avatar }) => ({ id, name, avatar })),
+  current: accounts.current,
+  bot: { saved: fs.existsSync(tokenFile()) },
+}));
+ipcMain.handle('accounts:switch', (_e, id) => switchAccount(id));
+ipcMain.handle('accounts:add', () => {
+  const id = 'a' + Date.now().toString(36);
+  accounts.list.push({ id, name: 'Cuenta ' + (accounts.list.length + 1), avatar: null, partition: 'persist:discord-' + id });
+  saveAccounts();
+  switchAccount(id);
+});
+ipcMain.handle('accounts:remove', async (_e, id) => {
+  const acc = accounts.list.find((x) => x.id === id);
+  if (!acc) return;
+  await session.fromPartition(acc.partition).clearStorageData().catch(() => {});
+  accounts.list = accounts.list.filter((x) => x.id !== id);
+  if (!accounts.list.length) accounts.list.push({ id: 'main', name: 'Cuenta 1', avatar: null, partition: 'persist:discord' });
+  const wasCurrent = accounts.current === id;
+  if (wasCurrent) accounts.current = accounts.list[0].id;
+  saveAccounts();
+  if (wasCurrent && accountWin && !accountWin.isDestroyed()) switchAccount(accounts.current);
+});
+// la ventana de Discord nos avisa el nombre y avatar de la cuenta abierta (solo para mostrarlos en el selector)
+ipcMain.handle('accounts:profile', (e, p) => {
+  if (!fromAccountWin(e) || !p) return;
+  const acc = currentAccount();
+  const name = typeof p.name === 'string' ? p.name.trim().slice(0, 40) : '';
+  const avatar = isSafeAvatar(p.avatar) ? p.avatar : acc.avatar;
+  if ((name && name !== acc.name) || avatar !== acc.avatar) { if (name) acc.name = name; acc.avatar = avatar; saveAccounts(); }
 });
 ipcMain.handle('account:settings', () => openSettingsWindow());
 
@@ -225,6 +287,7 @@ ipcMain.handle('dc:react', (_e, c, m, emoji) => client.react(c, m, emoji));
 // ───────────── arranque ─────────────
 app.whenReady().then(() => {
   settings = readJson('settings.json', {});
+  accounts = loadAccounts();
   if (settings.theme) nativeTheme.themeSource = settings.theme === 'system' ? 'system' : settings.theme;
   if (getMode() === 'account') createAccountWindow();
   else createWindow();

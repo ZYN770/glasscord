@@ -214,6 +214,31 @@
     window.glass.syncSettings(S);
     window.glass.openAccount();
   });
+  // chips con las cuentas guardadas en la pantalla de inicio
+  async function renderAccountChips() {
+    const box = $('#acc-chips');
+    if (!window.glass?.accounts || !box) return;
+    let data;
+    try { data = await window.glass.accounts(); } catch { return; }
+    const named = data.list.filter((a) => a.avatar || !/^Cuenta \d+$/.test(a.name));
+    box.innerHTML = '';
+    if (!named.length) return;
+    data.list.forEach((a, i) => {
+      const b = h(`<button class="acc-chip" style="--i:${i}" title="Entrar como ${esc(a.name)}"><span class="av">${a.avatar ? '' : esc(a.name.charAt(0).toUpperCase())}</span><span>${esc(a.name)}</span></button>`);
+      if (a.avatar) b.querySelector('.av').style.backgroundImage = `url("${a.avatar}")`;
+      b.addEventListener('click', () => { window.glass.syncSettings(S); window.glass.openAccount(a.id); });
+      box.append(b);
+    });
+    const add = h('<button class="acc-chip add" title="Agregar otra cuenta"><span class="av">＋</span><span>Otra cuenta</span></button>');
+    add.addEventListener('click', () => { window.glass.syncSettings(S); window.glass.addAccount(); });
+    box.append(add);
+    $('#account-btn').textContent = 'Entrar con mi cuenta de Discord';
+  }
+  $('#to-account-btn').addEventListener('click', () => {
+    if (!window.glass || api?.demo) return toast('El modo cuenta funciona en la app de escritorio');
+    window.glass.syncSettings(S);
+    window.glass.openAccount();
+  });
   $('#account-exit-btn').addEventListener('click', () => window.glass?.exitAccount());
   $('#account-logout-btn').addEventListener('click', () => { if (confirm('¿Cerrar la sesión de Discord en Glasscord?')) window.glass?.accountLogout(); });
   $('#demo-btn').addEventListener('click', () => { bind(window.demoBackend); api.connect('demo'); });
@@ -875,6 +900,7 @@
     apply();
     syncControls();
     window.glass?.syncSettings?.(S);
+    renderAccountChips();
     if (new URLSearchParams(location.search).has('settings')) {
       // ventana de ajustes del modo cuenta: solo la hoja de ajustes
       root.dataset.settingsOnly = 'on';

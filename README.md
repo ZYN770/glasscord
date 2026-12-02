@@ -24,6 +24,16 @@ En la pantalla de inicio tocá **Entrar con mi cuenta de Discord**. Se abre el D
 - La próxima vez que abras Glasscord arranca directo en modo cuenta. Para volver: Ajustes → Avanzado → *Volver al modo bot*.
 - Llamadas de voz y video, notificaciones y todo lo demás funcionan igual que en discord.com.
 
+### Varias cuentas y el bot
+
+Tocá el **avatar** que está al lado de los semáforos y se abre el selector de cuentas:
+
+- **Cambiar de cuenta** con un clic, o con **Ctrl+Shift+1…9**.
+- **Agregar otra cuenta**: abre el login de Discord en una sesión aparte; cada cuenta queda logueada por separado.
+- **Modo bot** (Ctrl+Shift+0) para pasar a tu bot; desde el bot volvés a tu cuenta con el botón **⇄**.
+- Pasá el mouse sobre una cuenta y tocá **✕** para quitarla (cierra su sesión en Glasscord).
+- En la pantalla de inicio también aparecen tus cuentas como chips para entrar directo.
+
 > Igual que Vesktop o BetterDiscord, esto es un cliente modificado: técnicamente va contra los términos de Discord, aunque en la práctica no banean por temas. Glasscord no automatiza nada de tu cuenta.
 
 ### ¿Por qué acá sí funciona el vidrio?
