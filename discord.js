@@ -7,6 +7,8 @@ const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json';
 // GUILDS | GUILD_MESSAGES | GUILD_MESSAGE_REACTIONS | GUILD_MESSAGE_TYPING | DIRECT_MESSAGES | DIRECT_MESSAGE_REACTIONS | MESSAGE_CONTENT
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 15);
 
+const slimChannel = (c) => ({ id: c.id, name: c.name, type: c.type, parent_id: c.parent_id, position: c.position, topic: c.topic });
+
 class DiscordClient extends EventEmitter {
   constructor() {
     super();
@@ -104,7 +106,8 @@ class DiscordClient extends EventEmitter {
         this.emit('ready', d.user);
         break;
       case 'GUILD_CREATE':
-        this.guilds.set(d.id, d);
+        // solo lo que usamos: el objeto completo trae miembros, roles, emojis, stickers…
+        this.guilds.set(d.id, { id: d.id, name: d.name, icon: d.icon, channels: (d.channels || []).map(slimChannel) });
         this.emit('guilds', this.guildList());
         break;
       case 'GUILD_DELETE':
@@ -117,7 +120,7 @@ class DiscordClient extends EventEmitter {
         const g = this.guilds.get(d.guild_id);
         if (!g) break;
         g.channels = g.channels.filter((c) => c.id !== d.id);
-        if (t !== 'CHANNEL_DELETE') g.channels.push(d);
+        if (t !== 'CHANNEL_DELETE') g.channels.push(slimChannel(d));
         this.emit('guilds', this.guildList());
         break;
       }

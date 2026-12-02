@@ -39,8 +39,7 @@ function buildAccountCss(S, wallpaperData, systemDark = true) {
       radial-gradient(30vmax 30vmax at 55% 50%, ${S.blob3 || '#ff375f'}aa, transparent 70%),
       radial-gradient(28vmax 28vmax at 20% 90%, ${S.blob4 || '#30d158'}88, transparent 70%),
       ${dark ? '#0b0b10' : '#e9ebf2'};
-    background-size: 140% 140%;
-    ${S.motion && S.animateBg ? `animation: gc-drift ${Math.round(30 / speed)}s ease-in-out infinite alternate;` : ''}`;
+    ${S.motion && S.animateBg && !S.lite ? `animation: gc-drift ${Math.round(30 / speed)}s steps(${Math.round(240 / speed)}) infinite alternate; will-change: transform;` : ''}`;
 
   return `
 /* ───── Glasscord: fondo ───── */
@@ -48,11 +47,12 @@ html, body, #app-mount, [class*="appMount_"], [class*="app_"], [class*="bg_"], [
   background: transparent !important;
 }
 body::before {
-  content: ""; position: fixed; inset: ${S.wallpaper === 'none' ? '0' : '-60px'}; z-index: -1; pointer-events: none;
+  content: ""; position: fixed; inset: ${S.wallpaper === 'none' ? '0' : S.wallpaper === 'image' ? '-60px' : '-12%'}; z-index: -1; pointer-events: none;
   ${wallpaper}
-  filter: ${S.wallpaper === 'none' ? 'none' : `blur(${S.blur}px) saturate(${S.saturate}%)`};
+  filter: ${S.wallpaper === 'image' ? `blur(${S.blur}px) saturate(${S.saturate}%)` : 'none'};
 }
-@keyframes gc-drift { 0% { background-position: 0% 0%; } 100% { background-position: 100% 100%; } }
+@keyframes gc-drift { 0% { transform: translate(-5%, -4%) scale(1.04); } 100% { transform: translate(5%, 4%) scale(1.1); } }
+html[data-gc-idle] body::before { animation-play-state: paused !important; }
 
 /* ───── Variables de Discord → vidrio ───── */
 :root, .theme-dark, .theme-light, .theme-darker, .theme-midnight, .visual-refresh {
@@ -112,7 +112,7 @@ nav[class*="guilds_"] { background: ${panel(0.7)} !important; }
 [class*="contextMenu"], [role="menu"], [class*="emojiPicker"], [class*="expressionPicker"], [class*="contentWrapper_"][class*="picker"],
 [role="dialog"] > div[class*="root_"], [class*="modal_"], [class*="quickswitcher_"], [class*="searchResultsWrap_"] {
   background-color: var(--background-floating) !important;
-  backdrop-filter: blur(${Math.max(16, S.blur)}px) saturate(${S.saturate}%) !important;
+  backdrop-filter: ${S.lite ? 'none' : `blur(${Math.max(16, S.blur)}px) saturate(${S.saturate}%)`} !important;
   border-radius: ${R} !important;
   box-shadow: 0 24px 60px -18px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / ${rim}), inset 0 0 0 1px rgb(255 255 255 / ${(rim * 0.45).toFixed(2)}) !important;
 }
@@ -131,7 +131,7 @@ nav[class*="guilds_"] { background: ${panel(0.7)} !important; }
 [class*="blobContainer_"]:active { transform: scale(.92); }
 [class*="link_"][data-list-item-id^="channels"], [class*="channel_"] > div { transition: background-color ${d2} ease, transform ${d2} ${spring} !important; }
 [class*="channel_"]:active > div { transform: scale(.98); }
-li[class*="messageListItem_"] { animation: gc-msg ${d3} ${spring} both; }
+li[class*="messageListItem_"]:nth-last-child(-n+3) { animation: gc-msg ${d3} ${spring} both; }
 @keyframes gc-msg { from { opacity: 0; transform: translateY(10px); } }
 [class*="message_"] { transition: background-color ${d2} ease !important; }
 [class*="reaction_"] { transition: transform ${d2} ${spring}, background-color ${d2} !important; }

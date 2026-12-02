@@ -69,6 +69,18 @@ Glasscord se conecta con un **token de bot** usando la API oficial (gateway + RE
 - Mensajes directos: tocá un avatar o usá **Nuevo mensaje** para escribirle a alguien por privado. Los DMs que le manden al bot aparecen en Inicio, con badge y notificación. Ojo: el mensaje lo envía tu bot, y la persona tiene que estar en un server donde esté el bot. Para buscar entre todos los miembros activá **Server Members Intent** en el Developer Portal. La lista de amigos de Discord no está disponible para bots.
 - Atajos: `Ctrl/⌘+K` paleta, `Ctrl/⌘+,` ajustes, `Alt+↑/↓` cambiar de canal, `Esc` cerrar.
 
+## Rendimiento
+
+- La aurora se dibuja en un canvas chiquito, estirado a toda la ventana, a 8 fps. Los paneles no usan `backdrop-filter` porque el fondo ya viene desenfocado, y el look queda igual.
+- Sin foco, o con la ventana minimizada, se pausan todas las animaciones decorativas.
+- **Modo ahorro** (Ajustes → Movimiento): apaga el fondo animado, los reflejos y el blur de los menús.
+- **Blur real en paneles** (Ajustes → Vidrio): vuelve al `backdrop-filter` de verdad, si tenés GPU de sobra.
+- En Linux Glasscord intenta usar la GPU y Wayland nativo. Si ves la ventana negra o con glitches:
+
+```bash
+GLASSCORD_NO_GPU=1 electron .
+```
+
 ## Estructura
 
 | Archivo | Qué hace |

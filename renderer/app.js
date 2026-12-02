@@ -12,7 +12,7 @@
     preset: 'aurora', theme: 'dark', accent: '#0a84ff', fontSize: 14, font: 'system', compact: false, avatars: true,
     blur: 40, glassAlpha: 42, saturate: 180, radius: 18, gap: 10, rim: 18,
     wallpaper: 'blobs', wallpaperUrl: '', blob2: '#bf5af2', blob3: '#ff375f', blob4: '#30d158',
-    motion: true, speed: 1, bounce: 6, animateBg: true, tilt: false, customCss: '',
+    motion: true, speed: 1, bounce: 6, animateBg: true, tilt: false, customCss: '', lite: false, realBlur: false,
   };
   const PRESETS = {
     aurora: { name: 'Aurora', bg: 'linear-gradient(135deg,#0a84ff,#bf5af2 60%,#ff375f)', s: { theme: 'dark', accent: '#0a84ff', blob2: '#bf5af2', blob3: '#ff375f', blob4: '#30d158', blur: 40, glassAlpha: 42, rim: 18, radius: 18 } },
@@ -45,21 +45,72 @@
     v('--font-size', S.fontSize + 'px');
     v('--speed', S.speed);
     v('--spring', `cubic-bezier(.34, ${(1 + S.bounce * 0.1).toFixed(2)}, .64, 1)`);
-    $('.b2').style.background = `radial-gradient(circle, ${S.blob2} 0%, transparent 65%)`;
-    $('.b3').style.background = `radial-gradient(circle, ${S.blob3} 0%, transparent 65%)`;
-    $('.b4').style.background = `radial-gradient(circle, ${S.blob4} 0%, transparent 65%)`;
     root.dataset.font = S.font;
     root.dataset.compact = S.compact ? 'on' : 'off';
     root.dataset.avatars = S.avatars ? 'on' : 'off';
     root.dataset.motion = S.motion ? 'on' : 'off';
     root.dataset.animateBg = S.animateBg ? 'on' : 'off';
-    root.dataset.tilt = S.tilt ? 'on' : 'off';
+    root.dataset.tilt = S.tilt && !S.lite ? 'on' : 'off';
+    root.dataset.lite = S.lite ? 'on' : 'off';
+    root.dataset.realBlur = S.realBlur && !S.lite ? 'on' : 'off';
     root.dataset.wallpaper = S.wallpaper;
     $('#wallpaper').style.backgroundImage = S.wallpaper === 'image' && /^(https?:|data:)/.test(S.wallpaperUrl) ? `url("${S.wallpaperUrl.replace(/"/g, '%22')}")` : '';
     $('#custom-css').textContent = S.customCss || '';
     api && api.setTheme && api.setTheme(S.theme === 'system' ? 'system' : theme);
     if (!S.tilt) $$('#app > .glass').forEach((p) => p.style.removeProperty('transform'));
+    aurora.update();
   }
+
+  // ───────────── Aurora en canvas ─────────────
+  // Un canvas de 160 px estirado a toda la ventana: el escalado lo suaviza solo, así que no hace
+  // falta blur. Se actualiza a 12 fps (el movimiento es lentísimo) y se frena sin foco.
+  const aurora = (() => {
+    const cv = document.createElement('canvas');
+    cv.id = 'aurora';
+    $('#wallpaper').prepend(cv);
+    const ctx = cv.getContext('2d', { alpha: false });
+    const FPS = 8;
+    const t0 = performance.now();
+    let timer = 0;
+    const rgba = (hex, a) => { const [r, g, b] = hexRgb(hex).split(' '); return `rgba(${r},${g},${b},${a})`; };
+    const resize = () => { cv.width = 160; cv.height = Math.max(80, Math.round(160 * innerHeight / Math.max(1, innerWidth))); };
+    const running = () => S.motion && S.animateBg && !S.lite && S.wallpaper === 'blobs' && !root.hasAttribute('data-idle') && !document.hidden;
+    function draw() {
+      const W = cv.width, H = cv.height, M = Math.max(W, H);
+      const dark = root.dataset.theme !== 'light';
+      const t = ((performance.now() - t0) / 1000) * (S.speed || 1) * (S.animateBg && S.motion ? 1 : 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = dark ? '#0b0b10' : '#e9ebf2';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      const blobs = [
+        [S.accent, .12, .05, .62, .85, .19, .14, 0.21, 0.0],
+        [S.blob2, .92, .98, .66, .8, .18, .13, 0.17, 1.7],
+        [S.blob3, .55, .45, .42, .5, .2, .22, 0.13, 3.1],
+        [S.blob4, .22, .95, .36, .38, .16, .1, 0.11, 4.4],
+      ];
+      for (const [c, bx, by, r, a, ax, ay, w, ph] of blobs) {
+        const x = (bx + ax * Math.sin(t * w + ph)) * W;
+        const y = (by + ay * Math.cos(t * w * 0.8 + ph)) * H;
+        const R = r * M * (1 + 0.12 * Math.sin(t * w * 1.3 + ph));
+        const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+        const alpha = dark ? a : a * 0.55;
+        g.addColorStop(0, rgba(c, alpha));
+        g.addColorStop(0.45, rgba(c, alpha * 0.45));
+        g.addColorStop(1, rgba(c, 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+    function loop() {
+      timer = 0;
+      draw();
+      if (running()) timer = setTimeout(loop, 1000 / FPS);
+    }
+    addEventListener('resize', () => { resize(); draw(); });
+    resize();
+    return { update() { clearTimeout(timer); timer = 0; loop(); } };
+  })();
   darkMQ.addEventListener('change', () => S.theme === 'system' && apply());
 
   // ───────────── Backend ─────────────
@@ -103,12 +154,14 @@
   };
   const guildIcon = (g) => g.iconUrl || (g.icon ? `${CDN}/icons/${g.id}/${g.icon}.png?size=96` : null);
   const initials = (name) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 3);
-  const fmtTime = (d) => new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' }).format(d);
+  const FMT_TIME = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
+  const FMT_DAY = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const fmtTime = (d) => FMT_TIME.format(d);
   const fmtDay = (d) => {
     const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
     if (d.toDateString() === today.toDateString()) return 'Hoy';
     if (d.toDateString() === y.toDateString()) return 'Ayer';
-    return new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    return FMT_DAY.format(d);
   };
   const chanById = (id) => { for (const g of state.guilds) { const c = g.channels.find((x) => x.id === id); if (c) return { g, c }; } const dm = state.dms.find((x) => x.id === id); return dm ? { g: null, c: dm } : null; };
 
@@ -155,6 +208,8 @@
     if (/fetch failed|ENOTFOUND|ECONN/.test(raw)) return 'Sin conexión a Discord.';
     return fallback;
   }
+
+  const replay = (el, cls) => { if (!el || !S.motion) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
   // ───────────── Toasts ─────────────
   function toast(text, err) {
@@ -261,7 +316,7 @@
       const icon = guildIcon(g);
       const el = h(`<button class="rail-item" data-id="${g.id}" title="${esc(g.name)}" style="--i:${i}"><span class="pill"></span><div class="gicon">${icon ? '' : esc(initials(g.name))}</div></button>`);
       if (icon) el.querySelector('.gicon').style.backgroundImage = `url("${icon}")`;
-      el.addEventListener('click', () => selectGuild(g.id));
+      el.addEventListener('click', () => { replay(el, 'jelly'); selectGuild(g.id); });
       box.append(el);
     });
     updateBadges();
@@ -285,6 +340,7 @@
   function selectGuild(id) {
     state.guild = state.guilds.find((g) => g.id === id) || null;
     $('#guild-name').textContent = state.guild ? state.guild.name : 'Mensajes directos';
+    replay($('#guild-name'), 'swap');
     $('#chan-filter').value = '';
     renderChannels();
     updateBadges();
@@ -342,7 +398,15 @@
   async function selectChannel(id) {
     const r = chanById(id);
     if (!r) return;
+    // el canal que dejamos se queda solo con los últimos 50 mensajes en memoria
+    const prevId = state.channel?.id;
+    if (prevId && prevId !== id) {
+      const old = state.msgs.get(prevId);
+      if (old && old.length > 50) { old.splice(0, old.length - 50); state.noMore.delete(prevId); }
+    }
+    const changed = prevId !== id;
     state.channel = r.c;
+    newWhileAway = 0; updateToBottom(true);
     state.unread.delete(id); state.mentions.delete(id);
     state.recent = [id, ...state.recent.filter((x) => x !== id)].slice(0, 12);
     state.replyTo = null; $('#reply-bar').classList.add('hidden');
@@ -353,6 +417,7 @@
     $('#chan-name').textContent = r.c.name;
     $('#chan-topic').textContent = isDM ? 'Mensaje directo · lo envía tu bot' : r.c.topic || '';
     $('.chat-head .hash').textContent = isDM ? '@' : ICONS[r.c.type] || '#';
+    if (changed) { replay($('#chan-name'), 'swap'); replay($('#chan-topic'), 'swap'); }
     const input = $('#input');
     input.disabled = false;
     input.placeholder = isDM ? `Escribile a @${r.c.name}` : `Escribí en #${r.c.name}`;
@@ -372,7 +437,7 @@
       }
       if (state.channel?.id !== id) return;
     }
-    renderMessages(true);
+    renderMessages(true, changed);
   }
 
   // ───────────── Mensajes ─────────────
@@ -411,7 +476,7 @@
     return el;
   }
 
-  function renderMessages(toBottom) {
+  function renderMessages(toBottom, stagger) {
     const box = $('#messages');
     const list = state.msgs.get(state.channel.id) || [];
     box.innerHTML = '';
@@ -422,20 +487,26 @@
         : `<div class="empty"><div class="logo-orb small"><span></span></div><p>Este es el comienzo de <b>#${esc(c.name)}</b>.</p></div>`;
       return;
     }
-    if (!state.noMore.has(state.channel.id)) box.append(h('<button class="load-more">Cargar mensajes anteriores</button>'));
+    const frag = document.createDocumentFragment();
+    if (!state.noMore.has(state.channel.id)) frag.append(h('<button class="load-more">Cargar mensajes anteriores</button>'));
     let prev = null;
-    for (const m of list) {
+    const firstStagger = stagger && S.motion ? list.length - 12 : Infinity;
+    list.forEach((m, i) => {
       const d = new Date(m.timestamp);
-      if (!prev || new Date(prev.timestamp).toDateString() !== d.toDateString()) box.append(h(`<div class="day">${fmtDay(d)}</div>`));
-      box.append(msgEl(m, prev, false));
+      if (!prev || new Date(prev.timestamp).toDateString() !== d.toDateString()) frag.append(h(`<div class="day">${fmtDay(d)}</div>`));
+      const el = msgEl(m, prev, false);
+      if (i >= firstStagger) { el.classList.add('stagger'); el.style.setProperty('--i', i - firstStagger); }
+      frag.append(el);
       prev = m;
-    }
+    });
+    box.append(frag);
     if (toBottom) { box.style.scrollBehavior = 'auto'; box.scrollTop = box.scrollHeight; box.style.scrollBehavior = ''; }
   }
 
   function appendMessage(m) {
     const box = $('#messages');
     const list = state.msgs.get(m.channel_id);
+    if (!list) return; // el canal todavía está cargando: lo trae la carga
     const prev = list[list.length - 2];
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
     box.querySelector('.empty')?.remove();
@@ -447,6 +518,23 @@
     const el = msgEl(m, prev, !pending);
     if (pending) pending.replaceWith(el); else box.append(el);
     if (nearBottom || m.author?.id === state.me?.id) box.scrollTo({ top: box.scrollHeight, behavior: S.motion ? 'smooth' : 'auto' });
+    else { newWhileAway++; updateToBottom(); }
+    // tope: más de 400 mensajes en pantalla → soltamos los 150 más viejos
+    if (list.length > 400 && nearBottom) { list.splice(0, 150); state.noMore.delete(m.channel_id); renderMessages(true); }
+  }
+
+  // botón flotante "ir abajo"
+  let newWhileAway = 0;
+  const toBottom = h('<button class="to-bottom glass" title="Ir a lo último">↓ <span>Nuevos</span><span class="n"></span></button>');
+  $('.chat').append(toBottom);
+  toBottom.addEventListener('click', () => { const b = $('#messages'); b.scrollTo({ top: b.scrollHeight, behavior: S.motion ? 'smooth' : 'auto' }); });
+  function updateToBottom(hide) {
+    const b = $('#messages');
+    const far = !hide && b.scrollHeight - b.scrollTop - b.clientHeight > 400;
+    if (!far && b.scrollHeight - b.scrollTop - b.clientHeight < 140) newWhileAway = 0;
+    toBottom.classList.toggle('show', far || (!hide && newWhileAway > 0));
+    toBottom.querySelector('.n').textContent = newWhileAway ? (newWhileAway > 99 ? '99+' : newWhileAway) : '';
+    toBottom.querySelector('span').textContent = newWhileAway ? 'Nuevos' : 'Abajo';
   }
 
   async function loadOlder() {
@@ -467,7 +555,14 @@
     } catch { toast('No se pudieron cargar más mensajes', true); }
     state.loadingOlder = false;
   }
-  $('#messages').addEventListener('scroll', (e) => { if (e.target.scrollTop < 60) loadOlder(); });
+  let scrollRaf = 0;
+  $('#messages').addEventListener('scroll', (e) => {
+    if (e.target.scrollTop < 60) loadOlder();
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; updateToBottom(); });
+  }, { passive: true });
+  // imágenes: aparecen suave cuando terminan de cargar
+  $('#messages').addEventListener('load', (e) => { if (e.target.classList?.contains('attach')) e.target.classList.add('loaded'); }, true);
+  $('#messages').addEventListener('error', (e) => { if (e.target.classList?.contains('attach')) e.target.classList.add('loaded'); }, true);
 
   // clicks dentro de los mensajes
   $('#messages').addEventListener('click', async (e) => {
@@ -507,9 +602,29 @@
     if (r) { r.count++; r.me = true; } else m.reactions.push((r = { emoji: { name: emoji.split(':')[0], id: emoji.split(':')[1] || null }, count: 1, me: true }));
     rerenderMsg(m, node);
     node = $(`.msg[data-id="${m.id}"]`);
-    node?.querySelector(`.reaction[data-emoji="${CSS.escape(emoji)}"]`)?.classList.add('bump');
+    const rb = node?.querySelector(`.reaction[data-emoji="${CSS.escape(emoji)}"]`);
+    rb?.classList.add('bump');
+    if (rb && !emoji.includes(':')) burst(rb, emoji);
     try { await api.react(m.channel_id || state.channel.id, m.id, emoji); } catch { toast('No se pudo reaccionar', true); }
   }
+  // partículas: el emoji salta y se desvanece (solo transform/opacity, con Web Animations)
+  function burst(anchor, emoji) {
+    if (!S.motion || S.lite) return;
+    const r = anchor.getBoundingClientRect();
+    for (let i = 0; i < 7; i++) {
+      const el = h(`<span class="burst">${esc(emoji)}</span>`);
+      el.style.left = r.left + r.width / 2 - 9 + 'px';
+      el.style.top = r.top - 4 + 'px';
+      document.body.append(el);
+      const ang = (-90 + (i - 3) * 22) * Math.PI / 180, dist = 50 + Math.random() * 40;
+      el.animate([
+        { transform: 'translate(0,0) scale(.4)', opacity: 1 },
+        { transform: `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist}px) scale(1.15)`, opacity: 1, offset: .6 },
+        { transform: `translate(${Math.cos(ang) * dist * 1.2}px, ${Math.sin(ang) * dist * 1.2 + 24}px) scale(.8)`, opacity: 0 },
+      ], { duration: (700 + Math.random() * 250) / S.speed, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => el.remove();
+    }
+  }
+
   function rerenderMsg(m, node) {
     node ||= $(`.msg[data-id="${m.id}"]`);
     if (!node) return;
@@ -581,7 +696,7 @@
     const el = $('#typing');
     const names = [...(state.typing.get(state.channel?.id)?.values() || [])].map((x) => x.name);
     el.classList.toggle('on', names.length > 0);
-    if (!names.length) return;
+    if (!names.length) { clearTimeout(el._clear); el._clear = setTimeout(() => { if (!el.classList.contains('on')) el.innerHTML = ''; }, 400); return; }
     const who = names.length > 3 ? 'Varias personas están' : names.join(', ') + (names.length > 1 ? ' están' : ' está');
     el.innerHTML = `<span class="dots"><i></i><i></i><i></i></span><span><b>${esc(who)}</b> escribiendo…</span>`;
   }
@@ -605,6 +720,7 @@
     const ch = state.channel;
     const reply = state.replyTo;
     const nonce = String(Date.now()) + Math.floor(Math.random() * 1000);
+    replay($('.send'), 'fly'); replay($('#composer'), 'bump');
     input.value = ''; autosize(); lastTyping = 0;
     state.replyTo = null; $('#reply-bar').classList.add('hidden');
     // mensaje optimista
@@ -674,7 +790,15 @@
   for (const [id, p] of Object.entries(PRESETS)) {
     const b = h(`<button class="preset" data-p="${id}">${esc(p.name)}</button>`);
     b.style.background = p.bg;
-    b.addEventListener('click', () => { Object.assign(S, p.s, { preset: id }); apply(); save(); syncControls(); });
+    b.addEventListener('click', (e) => {
+      Object.assign(S, p.s, { preset: id }); apply(); save(); syncControls();
+      if (S.motion && !S.lite) {
+        const rv = h('<div class="reveal"></div>');
+        rv.style.left = e.clientX + 'px'; rv.style.top = e.clientY + 'px'; rv.style.background = p.s.accent;
+        document.body.append(rv);
+        rv.addEventListener('animationend', () => rv.remove());
+      }
+    });
     $('#presets').append(b);
   }
   SWATCHES.forEach((c) => {
@@ -683,6 +807,7 @@
     $('#swatches').append(b);
   });
 
+  $$('.tab').forEach((t) => [...t.children].forEach((c, i) => c.style.setProperty('--r', i)));
   $$('[data-setting]').forEach((el) => {
     const k = el.dataset.setting;
     if (el.classList.contains('seg')) {
@@ -867,26 +992,42 @@
   $('#tb-title').addEventListener('dblclick', () => api?.win('max'));
 
   // reflejo especular + tilt 3D
-  let raf = 0, mx = 0, my = 0;
+  let raf = 0, mx = 0, my = 0, hoverGlass = null, rectCache = new WeakMap(), rectStamp = 0;
+  const rectOf = (g) => {
+    const now = performance.now();
+    if (now - rectStamp > 400) { rectCache = new WeakMap(); rectStamp = now; }
+    let r = rectCache.get(g);
+    if (!r) { r = g.getBoundingClientRect(); rectCache.set(g, r); }
+    return r;
+  };
   document.addEventListener('pointermove', (e) => {
+    if (S.lite) return;
     mx = e.clientX; my = e.clientY;
+    hoverGlass = e.target.closest?.('.glass') || null;
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      for (const g of $$('.glass')) {
-        const r = g.getBoundingClientRect();
+      if (hoverGlass) {
+        const r = rectOf(hoverGlass);
+        hoverGlass.style.setProperty('--mx', mx - r.left + 'px');
+        hoverGlass.style.setProperty('--my', my - r.top + 'px');
+      }
+      if (S.tilt) for (const g of $$('#app > .glass')) {
+        const r = rectOf(g);
         if (!r.width) continue;
-        g.style.setProperty('--mx', mx - r.left + 'px');
-        g.style.setProperty('--my', my - r.top + 'px');
-        if (S.tilt && g.parentElement?.id === 'app') {
-          const dx = (mx - (r.left + r.width / 2)) / r.width, dy = (my - (r.top + r.height / 2)) / r.height;
-          g.style.setProperty('--ry', (dx * 2.2).toFixed(2) + 'deg');
-          g.style.setProperty('--rx', (-dy * 2.2).toFixed(2) + 'deg');
-        }
+        const dx = (mx - (r.left + r.width / 2)) / r.width, dy = (my - (r.top + r.height / 2)) / r.height;
+        g.style.setProperty('--ry', (dx * 2.2).toFixed(2) + 'deg');
+        g.style.setProperty('--rx', (-dy * 2.2).toFixed(2) + 'deg');
       }
     });
-  });
-  addEventListener('resize', placeAllThumbs);
+  }, { passive: true });
+  addEventListener('resize', () => { rectCache = new WeakMap(); placeAllThumbs(); });
+
+  // ventana sin foco u oculta: pausamos lo decorativo
+  const setIdle = () => { root.toggleAttribute('data-idle', document.hidden || !document.hasFocus()); aurora.update(); };
+  addEventListener('blur', setIdle);
+  addEventListener('focus', setIdle);
+  document.addEventListener('visibilitychange', setIdle);
 
   // ───────────── Arranque ─────────────
   (async () => {

@@ -131,6 +131,7 @@
           <div class="row"><label>Saturación</label><input type="range" min="100" max="250" step="5" data-setting="saturate" /><output></output></div>
           <div class="row"><label>Bordes redondeados</label><input type="range" min="0" max="32" data-setting="radius" /><output></output></div>
           <div class="row"><label>Separación de paneles</label><input type="range" min="0" max="20" data-setting="gap" /><output></output></div>
+          <div class="row"><label>Blur real en paneles</label><input type="checkbox" class="toggle" data-setting="realBlur" /></div>
           <div class="row"><label>Brillo del borde</label><input type="range" min="0" max="40" data-setting="rim" /><output></output></div>
           <h4>Fondo</h4>
           <div class="seg small" data-setting="wallpaper">
@@ -146,6 +147,9 @@
           <div class="row"><label>Rebote (spring)</label><input type="range" min="0" max="10" step="1" data-setting="bounce" /><output></output></div>
           <div class="row"><label>Aurora en movimiento</label><input type="checkbox" class="toggle" data-setting="animateBg" /></div>
           <div class="row"><label>Efecto hover 3D en paneles</label><input type="checkbox" class="toggle" data-setting="tilt" /></div>
+          <h4>Rendimiento</h4>
+          <div class="row"><label>Modo ahorro</label><input type="checkbox" class="toggle" data-setting="lite" /></div>
+          <p class="muted tiny">Apaga el fondo animado, los reflejos y el blur de los menús. Ideal para notebooks o si la compu se calienta. La app igual pausa las animaciones decorativas cuando no está en foco.</p>
         </div>
 
         <div class="tab" data-pane="adv">

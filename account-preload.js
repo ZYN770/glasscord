@@ -146,7 +146,16 @@ function readProfile() {
 }
 
 window.addEventListener('DOMContentLoaded', mount);
+const setIdle = () => document.documentElement.toggleAttribute('data-gc-idle', document.hidden || !document.hasFocus());
+window.addEventListener('blur', setIdle);
+window.addEventListener('focus', setIdle);
+document.addEventListener('visibilitychange', setIdle);
 document.addEventListener('click', (e) => { if (!e.target.closest('#gc-menu, #gc-acc')) closeMenu(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); }, true);
 // Discord reemplaza el body a veces: lo volvemos a montar si desaparece
-setInterval(() => { if (document.body && !document.getElementById('gc-bar')) mount(); readProfile(); }, 2000);
+let ticks = 0;
+setInterval(() => {
+  if (document.hidden) return;
+  if (document.body && !document.getElementById('gc-bar')) mount();
+  if (!lastProfile || ++ticks % 15 === 0) readProfile(); // cada 2 s hasta encontrarlo, después cada 30 s
+}, 2000);

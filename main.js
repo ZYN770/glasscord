@@ -17,7 +17,19 @@ let settings = {};
 let accountCssKey = null;
 const wallpaperCache = new Map();
 
-if (isLinux) app.commandLine.appendSwitch('enable-transparent-visuals');
+if (isLinux) {
+  app.commandLine.appendSwitch('enable-transparent-visuals');
+  // En muchas distros Electron cae en dibujo por software y quema CPU. Esto usa la GPU.
+  // Si ves la ventana en negro o con glitches, abrí con: GLASSCORD_NO_GPU=1 electron .
+  if (!process.env.GLASSCORD_NO_GPU) {
+    app.commandLine.appendSwitch('ignore-gpu-blocklist');
+    app.commandLine.appendSwitch('enable-gpu-rasterization');
+    app.commandLine.appendSwitch('enable-zero-copy');
+  }
+  // Wayland nativo cuando hay (Hyprland, KDE, GNOME): menos CPU que pasar por XWayland
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+}
+if (process.env.GLASSCORD_NO_GPU) app.disableHardwareAcceleration();
 
 // ───────────── archivos ─────────────
 const readJson = (f, def) => { try { return JSON.parse(fs.readFileSync(userFile(f), 'utf8')); } catch { return def; } };
@@ -43,7 +55,7 @@ const glassWindow = (extra) => ({
 function createWindow() {
   win = new BrowserWindow(glassWindow({
     width: 1280, height: 820, minWidth: 900, minHeight: 560,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: true },
   }));
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -177,7 +189,7 @@ function openSettingsWindow() {
     width: 700, height: 720, minWidth: 560, minHeight: 520,
     parent: accountWin || undefined,
     title: 'Ajustes de Glasscord',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: true },
   }));
   settingsWin.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { settings: '1' } });
   settingsWin.on('closed', () => { settingsWin = null; });
