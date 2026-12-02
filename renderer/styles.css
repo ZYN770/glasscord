@@ -453,3 +453,14 @@ input[type="color"]::-webkit-color-swatch { border: 1px solid var(--line); borde
 .gicon.add { color: #30d158; font-size: 20px; font-weight: 400; }
 .rail-item:hover .gicon.add { background-color: #30d158; color: #fff; }
 .rail-item:hover .gicon.add { transform: rotate(90deg); }
+
+/* ───────────── Modo cuenta ───────────── */
+.account-btn { width: 100%; margin-top: 22px; padding: 13px 16px; font-size: 1.02em; }
+.account-note { margin-top: 10px; line-height: 1.4; }
+.or { display: flex; align-items: center; gap: 12px; margin: 20px 0 -8px; font-size: .78em; color: var(--fg3); text-transform: uppercase; letter-spacing: .06em; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.account-only { display: none; }
+:root[data-settings-only="on"] .account-only { display: block; }
+:root[data-settings-only="on"] .sheet-backdrop { background: transparent; backdrop-filter: none; padding-top: 30px; }
+:root[data-settings-only="on"] .sheet { width: calc(100vw - 20px); height: calc(100vh - 48px); }
+:root[data-settings-only="on"] .tb-controls button[data-win="max"] { display: none; }

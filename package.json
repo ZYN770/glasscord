@@ -17,7 +17,7 @@
   "build": {
     "appId": "app.glasscord",
     "productName": "Glasscord",
-    "files": ["main.js", "preload.js", "discord.js", "renderer/**"],
+    "files": ["main.js", "preload.js", "discord.js", "account-theme.js", "account-preload.js", "renderer/**"],
     "mac": { "target": "dmg" },
     "win": { "target": "nsis" },
     "linux": { "target": "AppImage" }

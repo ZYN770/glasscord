@@ -26,7 +26,7 @@
 
   let S = { ...DEFAULTS };
   try { Object.assign(S, JSON.parse(localStorage.getItem('glasscord.settings') || '{}')); } catch {}
-  const save = () => { try { localStorage.setItem('glasscord.settings', JSON.stringify(S)); } catch {} };
+  const save = () => { try { localStorage.setItem('glasscord.settings', JSON.stringify(S)); } catch {} window.glass?.syncSettings?.(S); };
   const hexRgb = (hex) => { const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16); return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`; };
   const darkMQ = matchMedia('(prefers-color-scheme: dark)');
 
@@ -209,6 +209,13 @@
     await api.connect(token, $('#remember').checked);
     setTimeout(() => ($('#login-form .primary').textContent = 'Conectar'), 4000);
   });
+  $('#account-btn').addEventListener('click', () => {
+    if (!window.glass) return loginError('El modo cuenta funciona en la app de escritorio (electron .), no en el navegador.');
+    window.glass.syncSettings(S);
+    window.glass.openAccount();
+  });
+  $('#account-exit-btn').addEventListener('click', () => window.glass?.exitAccount());
+  $('#account-logout-btn').addEventListener('click', () => { if (confirm('¿Cerrar la sesión de Discord en Glasscord?')) window.glass?.accountLogout(); });
   $('#demo-btn').addEventListener('click', () => { bind(window.demoBackend); api.connect('demo'); });
   $('#logout-btn').addEventListener('click', async () => {
     await api.logout();
@@ -867,6 +874,18 @@
       : 'En Linux y en el navegador el blur se aplica sobre el fondo de la app; "Escritorio" depende de tu compositor.';
     apply();
     syncControls();
+    window.glass?.syncSettings?.(S);
+    if (new URLSearchParams(location.search).has('settings')) {
+      // ventana de ajustes del modo cuenta: solo la hoja de ajustes
+      root.dataset.settingsOnly = 'on';
+      $$('.screen').forEach((el) => el.classList.add('hidden'));
+      $('#settings').classList.remove('hidden');
+      $('#settings-close').addEventListener('click', (e) => { e.stopImmediatePropagation(); api?.win('close'); }, true);
+      $('#settings').addEventListener('click', (e) => { if (e.target.id === 'settings') e.stopImmediatePropagation(); }, true);
+      $('#tb-title').textContent = 'Ajustes de Glasscord';
+      requestAnimationFrame(placeAllThumbs);
+      return;
+    }
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     if (window.glass) {
       const saved = await window.glass.savedToken();

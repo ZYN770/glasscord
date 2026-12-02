@@ -15,7 +15,28 @@ Para generar el instalador (dmg, exe o AppImage):
 npm run dist
 ```
 
-## Conectarlo a Discord
+## Modo cuenta (tu Discord de siempre, con vidrio)
+
+En la pantalla de inicio tocá **Entrar con mi cuenta de Discord**. Se abre el Discord oficial (discord.com) dentro de Glasscord con el tema aplicado: vidrio, fondo aurora o imagen, animaciones con spring, tu color de acento y tu fuente.
+
+- Iniciás sesión en la página de Discord: Glasscord nunca ve tu contraseña ni tu token.
+- Los ajustes se abren con el botón ✦ (al lado de los semáforos) o con **Ctrl+Shift+G**, y se aplican en vivo.
+- La próxima vez que abras Glasscord arranca directo en modo cuenta. Para volver: Ajustes → Avanzado → *Volver al modo bot*.
+- Llamadas de voz y video, notificaciones y todo lo demás funcionan igual que en discord.com.
+
+> Igual que Vesktop o BetterDiscord, esto es un cliente modificado: técnicamente va contra los términos de Discord, aunque en la práctica no banean por temas. Glasscord no automatiza nada de tu cuenta.
+
+### ¿Por qué acá sí funciona el vidrio?
+
+El CSS no puede desenfocar lo que hay **detrás** de la ventana (tu escritorio); eso solo lo hace el compositor. Por eso los temas "transparentes" de Vesktop casi nunca andan en Linux. Glasscord pinta su propio fondo detrás de Discord (aurora o tu imagen), lo desenfoca y vuelve translúcidos los paneles, así que funciona en cualquier sistema.
+
+Si querés ver el escritorio de verdad detrás (fondo **Escritorio** en Ajustes → Vidrio), activá el blur en tu compositor:
+
+- **Hyprland**: `decoration { blur { enabled = true } }`, que ya desenfoca las ventanas transparentes. Si querés solo esta: `windowrulev2 = opacity 0.99 0.99, class:^(glasscord)$`
+- **KDE Plasma**: instalá el script de KWin *Force Blur* y agregá la clase `glasscord`.
+- **GNOME**: necesita la extensión *Blur my Shell* (opción "Applications").
+
+## Conectarlo a Discord (modo bot)
 
 Glasscord se conecta con un **token de bot** usando la API oficial (gateway + REST), así tu cuenta no corre riesgo de ban.
 
@@ -42,7 +63,9 @@ Glasscord se conecta con un **token de bot** usando la API oficial (gateway + RE
 
 | Archivo | Qué hace |
 |---|---|
-| `main.js` | ventana con blur nativo, IPC y token cifrado |
+| `main.js` | ventanas con blur nativo, modo cuenta, IPC y token cifrado |
+| `account-theme.js` | genera el tema de vidrio para el Discord oficial |
+| `account-preload.js` | botones de ventana del modo cuenta |
 | `preload.js` | puente seguro `window.glass` |
 | `discord.js` | cliente del gateway y REST de Discord (bot) |
 | `renderer/index.html` | layout |

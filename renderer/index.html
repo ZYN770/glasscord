@@ -28,11 +28,14 @@
     <div class="login-card glass">
       <div class="logo-orb"><span></span></div>
       <h1>Glasscord</h1>
-      <p class="muted">Conectate con el token de tu bot de Discord.</p>
+      <p class="muted">Tu Discord, de vidrio.</p>
+      <button class="btn primary account-btn" type="button" id="account-btn">Entrar con mi cuenta de Discord</button>
+      <p class="muted tiny account-note">Abre el Discord oficial con el tema de Glasscord. Entrás en la página de Discord y Glasscord nunca ve tu contraseña ni tu token.</p>
+      <div class="or"><span>o con un bot</span></div>
       <form id="login-form">
         <input id="token" type="password" placeholder="Token del bot" autocomplete="off" spellcheck="false" />
         <label class="check"><input type="checkbox" id="remember" checked /> <span>Recordar en este equipo (cifrado)</span></label>
-        <button class="btn primary" type="submit">Conectar</button>
+        <button class="btn" type="submit">Conectar bot</button>
         <button class="btn ghost" type="button" id="demo-btn">Probar el modo demo</button>
       </form>
       <details class="howto">
@@ -150,6 +153,14 @@
             <button class="btn" id="export-btn">Exportar tema</button>
             <button class="btn" id="import-btn">Importar tema</button>
             <button class="btn danger" id="reset-btn">Restablecer</button>
+          </div>
+          <div class="account-only">
+            <h4>Modo cuenta</h4>
+            <p class="muted tiny">Los cambios se aplican en vivo sobre Discord. Atajo para abrir estos ajustes: <b>Ctrl+Shift+G</b>.</p>
+            <div class="btn-row">
+              <button class="btn" id="account-exit-btn">Volver al modo bot</button>
+              <button class="btn danger" id="account-logout-btn">Cerrar sesión de Discord</button>
+            </div>
           </div>
         </div>
       </div>
