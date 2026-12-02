@@ -402,8 +402,9 @@ input[type="color"]::-webkit-color-swatch { border: 1px solid var(--line); borde
 @keyframes toastOut { to { opacity: 0; transform: translateY(-16px) scale(.9); } }
 
 /* visor de imágenes */
-.lightbox { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: rgb(0 0 0 / .55); backdrop-filter: blur(20px); animation: fadeIn var(--d2); cursor: zoom-out; }
-.lightbox img { max-width: 90vw; max-height: 86vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: popIn var(--d3) var(--spring); }
+.lightbox { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: rgb(0 0 0 / .78); animation: fadeIn var(--d2); cursor: zoom-out; }
+.lightbox img { max-width: 90vw; max-height: 86vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: lbIn var(--d3) var(--ease); }
+@keyframes lbIn { from { opacity: 0; transform: translateY(16px); } }
 
 /* modo compacto */
 :root[data-compact="on"] .msg.head { margin-top: 4px; }

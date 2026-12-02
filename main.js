@@ -25,6 +25,8 @@ if (isLinux) {
     app.commandLine.appendSwitch('ignore-gpu-blocklist');
     app.commandLine.appendSwitch('enable-gpu-rasterization');
     app.commandLine.appendSwitch('enable-zero-copy');
+    // más margen de memoria de GPU para tiles: evita "tile memory limits exceeded" con imágenes grandes
+    app.commandLine.appendSwitch('force-gpu-mem-available-mb', '1024');
   }
   // Wayland nativo cuando hay (Hyprland, KDE, GNOME): menos CPU que pasar por XWayland
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');

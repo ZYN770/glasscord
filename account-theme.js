@@ -39,7 +39,7 @@ function buildAccountCss(S, wallpaperData, systemDark = true) {
       radial-gradient(30vmax 30vmax at 55% 50%, ${S.blob3 || '#ff375f'}aa, transparent 70%),
       radial-gradient(28vmax 28vmax at 20% 90%, ${S.blob4 || '#30d158'}88, transparent 70%),
       ${dark ? '#0b0b10' : '#e9ebf2'};
-    ${S.motion && S.animateBg && !S.lite ? `animation: gc-drift ${Math.round(30 / speed)}s steps(${Math.round(240 / speed)}) infinite alternate; will-change: transform;` : ''}`;
+    ${S.motion && S.animateBg && !S.lite ? `animation: gc-drift ${Math.round(30 / speed)}s steps(${Math.round(240 / speed)}) infinite alternate;` : ''}`;
 
   return `
 /* ───── Glasscord: fondo ───── */
@@ -47,7 +47,7 @@ html, body, #app-mount, [class*="appMount_"], [class*="app_"], [class*="bg_"], [
   background: transparent !important;
 }
 body::before {
-  content: ""; position: fixed; inset: ${S.wallpaper === 'none' ? '0' : S.wallpaper === 'image' ? '-60px' : '-12%'}; z-index: -1; pointer-events: none;
+  content: ""; position: fixed; inset: ${S.wallpaper === 'none' ? '0' : S.wallpaper === 'image' ? '-60px' : '-6%'}; z-index: -1; pointer-events: none;
   ${wallpaper}
   filter: ${S.wallpaper === 'image' ? `blur(${S.blur}px) saturate(${S.saturate}%)` : 'none'};
 }
@@ -110,20 +110,26 @@ nav[class*="guilds_"] { background: ${panel(0.7)} !important; }
 /* ───── Flotantes: vidrio real con backdrop-filter ───── */
 [class*="menu_"], [class*="popout_"], [class*="userPopout"], [class*="tooltip_"], [class*="autocomplete_"],
 [class*="contextMenu"], [role="menu"], [class*="emojiPicker"], [class*="expressionPicker"], [class*="contentWrapper_"][class*="picker"],
-[role="dialog"] > div[class*="root_"], [class*="modal_"], [class*="quickswitcher_"], [class*="searchResultsWrap_"] {
+[class*="quickswitcher_"], [class*="searchResultsWrap_"] {
   background-color: var(--background-floating) !important;
   backdrop-filter: ${S.lite ? 'none' : `blur(${Math.max(16, S.blur)}px) saturate(${S.saturate}%)`} !important;
   border-radius: ${R} !important;
   box-shadow: 0 24px 60px -18px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / ${rim}), inset 0 0 0 1px rgb(255 255 255 / ${(rim * 0.45).toFixed(2)}) !important;
 }
-[class*="backdrop_"] { backdrop-filter: blur(8px) !important; background: rgb(0 0 0 / .25) !important; }
+/* modales: vidrio sin backdrop-filter (cada blur a pantalla completa gasta mucha memoria de GPU) */
+[role="dialog"] > div[class*="root_"]:not(:has(img, video)), [class*="modal_"]:not(:has(img, video)) {
+  background-color: var(--modal-background) !important;
+  border-radius: ${R} !important;
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / ${rim}) !important;
+}
+[class*="backdrop_"] { background: rgb(0 0 0 / .6) !important; }
 
 /* ───── Animaciones ───── */
 [class*="menu_"], [role="menu"], [class*="popout_"], [class*="userPopout"] { animation: gc-pop ${d3} ${spring} both; transform-origin: top left; }
-[role="dialog"] > div[class*="root_"], [class*="modal_"], [class*="quickswitcher_"] { animation: gc-sheet ${d3} ${spring} both; }
+[role="dialog"] > div[class*="root_"]:not(:has(img, video)), [class*="quickswitcher_"] { animation: gc-sheet ${d3} ${spring} both; }
 [class*="tooltip_"] { animation: gc-fade ${d2} ease both; }
 @keyframes gc-pop { from { opacity: 0; transform: scale(.92) translateY(-6px); } }
-@keyframes gc-sheet { from { opacity: 0; transform: translateY(30px) scale(.95); } }
+@keyframes gc-sheet { from { opacity: 0; transform: translateY(24px); } }
 @keyframes gc-fade { from { opacity: 0; transform: translateY(4px); } }
 
 [class*="wrapper_"][data-list-item-id^="guildsnav"] svg, [class*="blobContainer_"] { transition: transform ${d2} ${spring} !important; }
